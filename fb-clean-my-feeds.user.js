@@ -4547,6 +4547,9 @@
       sharedSelectors = {
         dialog: 'div[role="dialog"]',
         postOwner: 'article, [role="article"], div[aria-posinset]',
+        virtualizedFeedItem: 'div[role="article"][aria-posinset]',
+        virtualizedPostWrapper: "div[data-virtualized]",
+        nativeAdArticle: "article[data-ft]",
         feedStory: '[data-focus="feed_story"], [role="article"][aria-posinset]',
         textEntry: 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',
         commentContent: '[data-commentid], [data-testid^="UFI2Comment/"], [role="comment"]',
@@ -6983,7 +6986,7 @@ ${fence}
   var init_build_identity = __esm({
     "src/core/diagnostics/build-identity.ts"() {
       "use strict";
-      buildIdentity = true ? "source-sha256:7877b80bf7db1c103e9cdd678fef3dcc8c4ef977f3d2558518abc206a8a5d086" : "unbundled";
+      buildIdentity = true ? "source-sha256:7aadf01c88fc8669063d2447c1ed1c9c11879471defebe7a442cb79c43d2832f" : "unbundled";
     }
   });
 
@@ -7981,6 +7984,21 @@ ${fence}
   });
 
   // src/dom/ownership.ts
+  function hasSponsoredAdMetadata(article) {
+    const metadata = article.getAttribute("data-ft");
+    if (metadata === '{"ei":"sponsored_ad"') return true;
+    if (!metadata) return false;
+    try {
+      const parsed = JSON.parse(metadata);
+      return parsed !== null && typeof parsed === "object" && Object.prototype.hasOwnProperty.call(parsed, "ei") && "ei" in parsed && parsed.ei === "sponsored_ad";
+    } catch (e) {
+      return false;
+    }
+  }
+  function isSponsoredArticleWrapper(owner, post) {
+    var _a, _b;
+    return post.matches(sharedSelectors.virtualizedFeedItem) && owner.matches(sharedSelectors.nativeAdArticle) && ((_a = owner.parentElement) == null ? void 0 : _a.closest(sharedSelectors.postOwner)) === post && ((_b = owner.closest(sharedSelectors.virtualizedPostWrapper)) == null ? void 0 : _b.parentElement) === post && hasSponsoredAdMetadata(owner);
+  }
   function ownsPostElement(element, post, boundary = {}) {
     var _a, _b;
     if (!post.contains(element)) return false;
@@ -7990,6 +8008,9 @@ ${fence}
     if (authored && post.contains(authored)) return false;
     if ((_a = boundary.bodies) == null ? void 0 : _a.some((body) => body.contains(element))) return false;
     const owner = element.closest(sharedSelectors.postOwner);
+    if (boundary.requireSponsoredArticleWrapper) {
+      return owner !== null && owner !== post && post.contains(owner) && isSponsoredArticleWrapper(owner, post);
+    }
     if (!owner || owner === post || !post.contains(owner)) return true;
     if (!boundary.allowArticleWrapper || post.matches(`${sharedSelectors.postOwner}, div[aria-describedby], div[data-virtualized]`))
       return false;
@@ -8913,7 +8934,19 @@ ${fence}
     }
     const scope = createSponsoredScope(post);
     const bodies = authoredBlocks(post, state);
-    diagnostics.adsAboutLinkCount = scope.dom.select("a[href]").filter((link) => {
+    const disclosureLinks = scope.dom.select("a[href]");
+    if (state.isNF && post.matches(sharedSelectors.virtualizedFeedItem)) {
+      const nativeDisclosureCount = disclosureLinks.filter((link) => {
+        var _a;
+        return ((_a = facebookUrl(link)) == null ? void 0 : _a.pathname) === "/ads/about/" && ownsPostElement(link, post, { bodies, requireSponsoredArticleWrapper: true }) && scope.dom.isRendered(link);
+      }).length;
+      if (nativeDisclosureCount > 0) {
+        diagnostics.adsAboutLinkCount = nativeDisclosureCount;
+        diagnostics.matchedBy = "ads-about-native-article";
+        return { isSponsored: true, diagnostics };
+      }
+    }
+    diagnostics.adsAboutLinkCount = disclosureLinks.filter((link) => {
       const url = facebookUrl(link);
       return (url == null ? void 0 : url.pathname) === "/ads/about/" && isOwnedControl(link, post, bodies, scope.dom) && hasSponsoredName(link, post, bodies, scope);
     }).length;
@@ -9001,6 +9034,7 @@ ${fence}
   var init_sponsored = __esm({
     "src/feeds/shared/sponsored.ts"() {
       "use strict";
+      init_ownership();
       init_post_evidence();
       init_videos();
       init_shared();

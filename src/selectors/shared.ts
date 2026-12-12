@@ -4,6 +4,9 @@
 const sharedSelectors = {
   dialog: 'div[role="dialog"]',
   postOwner: 'article, [role="article"], div[aria-posinset]',
+  virtualizedFeedItem: 'div[role="article"][aria-posinset]',
+  virtualizedPostWrapper: "div[data-virtualized]",
+  nativeAdArticle: "article[data-ft]",
   feedStory: '[data-focus="feed_story"], [role="article"][aria-posinset]',
   textEntry:
     'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',

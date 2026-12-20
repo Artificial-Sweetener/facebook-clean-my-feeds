@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { ownsPostElement } from "../../dom/ownership";
 import { facebookUrl } from "../../dom/post-evidence";
+import { newsSelectors } from "../../selectors/news";
 import { videosSelectors } from "../../selectors/videos";
 import { sharedSelectors } from "../../selectors/shared";
 import type { SponsoredState } from "../types";
@@ -14,6 +14,7 @@ import {
   isOwnedControl,
   SponsoredScope,
 } from "./sponsored-names";
+import { ownsNativeAdDisclosure } from "./sponsored-native-article";
 import { getStructuralSponsoredKind } from "./sponsored-structure";
 
 const cftParam = "__cft__[0]=";
@@ -94,11 +95,11 @@ function inspectSponsored(post: Element | null, state: SponsoredState | null) {
   const disclosureLinks = scope.dom.select("a[href]");
   // The native article's metadata and exact disclosure destination are sufficient without a label.
   // Keep this layout-specific route ahead of the legacy localized fallback.
-  if (state.isNF && post.matches(sharedSelectors.virtualizedFeedItem)) {
+  if (state.isNF && post.matches(newsSelectors.nativeAdFeedItem)) {
     const nativeDisclosureCount = disclosureLinks.filter((link) => {
       return (
         facebookUrl(link)?.pathname === "/ads/about/" &&
-        ownsPostElement(link, post, { bodies, requireSponsoredArticleWrapper: true }) &&
+        ownsNativeAdDisclosure(link, post, bodies) &&
         scope.dom.isRendered(link)
       );
     }).length;

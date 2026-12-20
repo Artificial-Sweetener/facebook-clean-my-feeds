@@ -4547,9 +4547,6 @@
       sharedSelectors = {
         dialog: 'div[role="dialog"]',
         postOwner: 'article, [role="article"], div[aria-posinset]',
-        virtualizedFeedItem: 'div[role="article"][aria-posinset]',
-        virtualizedPostWrapper: "div[data-virtualized]",
-        nativeAdArticle: "article[data-ft]",
         feedStory: '[data-focus="feed_story"], [role="article"][aria-posinset]',
         textEntry: 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',
         commentContent: '[data-commentid], [data-testid^="UFI2Comment/"], [role="comment"]',
@@ -6986,7 +6983,7 @@ ${fence}
   var init_build_identity = __esm({
     "src/core/diagnostics/build-identity.ts"() {
       "use strict";
-      buildIdentity = true ? "source-sha256:7aadf01c88fc8669063d2447c1ed1c9c11879471defebe7a442cb79c43d2832f" : "unbundled";
+      buildIdentity = true ? "source-sha256:4c2c273f10c2f43de0df3363463d2429571f1810cda4a15ac3a1c6fa4c9f17a9" : "unbundled";
     }
   });
 
@@ -7263,6 +7260,8 @@ ${fence}
         promptIcons: "i, img, svg",
         peoplePostContent: '[data-ad-rendering-role="profile_name"], [data-ad-rendering-role="story_message"], [data-ad-preview="message"], [data-ad-comet-preview="message"], h4, h5, p, blockquote',
         virtualizedContainer: "div[data-virtualized]",
+        nativeAdFeedItem: 'div[role="article"][aria-posinset]',
+        nativeAdArticle: "article[data-ft]",
         storyShelfCandidates: 'div[role="main"] div[data-virtualized] [data-type="hscroll-child"] a[href*="/stories/"]',
         storyShelfItems: '[data-type="hscroll-child"]',
         storyShelfAuthors: "h4 a[href], h5 a[href]",
@@ -7984,37 +7983,22 @@ ${fence}
   });
 
   // src/dom/ownership.ts
-  function hasSponsoredAdMetadata(article) {
-    const metadata = article.getAttribute("data-ft");
-    if (metadata === '{"ei":"sponsored_ad"') return true;
-    if (!metadata) return false;
-    try {
-      const parsed = JSON.parse(metadata);
-      return parsed !== null && typeof parsed === "object" && Object.prototype.hasOwnProperty.call(parsed, "ei") && "ei" in parsed && parsed.ei === "sponsored_ad";
-    } catch (e) {
-      return false;
-    }
-  }
-  function isSponsoredArticleWrapper(owner, post) {
-    var _a, _b;
-    return post.matches(sharedSelectors.virtualizedFeedItem) && owner.matches(sharedSelectors.nativeAdArticle) && ((_a = owner.parentElement) == null ? void 0 : _a.closest(sharedSelectors.postOwner)) === post && ((_b = owner.closest(sharedSelectors.virtualizedPostWrapper)) == null ? void 0 : _b.parentElement) === post && hasSponsoredAdMetadata(owner);
-  }
-  function ownsPostElement(element, post, boundary = {}) {
-    var _a, _b;
+  function isOutsideExcludedRegions(element, post, bodies = []) {
     if (!post.contains(element)) return false;
     const marked = element.closest(`[${postAtt}]`);
     if (marked && marked !== post) return false;
     const authored = element.closest(sharedSelectors.authoredContent);
     if (authored && post.contains(authored)) return false;
-    if ((_a = boundary.bodies) == null ? void 0 : _a.some((body) => body.contains(element))) return false;
+    return !bodies.some((body) => body.contains(element));
+  }
+  function ownsPostElement(element, post, boundary = {}) {
+    var _a;
+    if (!isOutsideExcludedRegions(element, post, boundary.bodies)) return false;
     const owner = element.closest(sharedSelectors.postOwner);
-    if (boundary.requireSponsoredArticleWrapper) {
-      return owner !== null && owner !== post && post.contains(owner) && isSponsoredArticleWrapper(owner, post);
-    }
     if (!owner || owner === post || !post.contains(owner)) return true;
     if (!boundary.allowArticleWrapper || post.matches(`${sharedSelectors.postOwner}, div[aria-describedby], div[data-virtualized]`))
       return false;
-    const parentOwner = (_b = owner.parentElement) == null ? void 0 : _b.closest(sharedSelectors.postOwner);
+    const parentOwner = (_a = owner.parentElement) == null ? void 0 : _a.closest(sharedSelectors.postOwner);
     return !parentOwner || !post.contains(parentOwner);
   }
   var init_ownership = __esm({
@@ -8842,6 +8826,33 @@ ${fence}
     }
   });
 
+  // src/feeds/shared/sponsored-native-article.ts
+  function hasSponsoredAdMetadata(article) {
+    const metadata = article.getAttribute("data-ft");
+    if (metadata === '{"ei":"sponsored_ad"') return true;
+    if (!metadata) return false;
+    try {
+      const parsed = JSON.parse(metadata);
+      return parsed !== null && typeof parsed === "object" && "ei" in parsed && parsed.ei === "sponsored_ad";
+    } catch (e) {
+      return false;
+    }
+  }
+  function ownsNativeAdDisclosure(link, post, bodies) {
+    var _a, _b;
+    if (!isOutsideExcludedRegions(link, post, bodies)) return false;
+    const owner = link.closest(sharedSelectors.postOwner);
+    return owner !== null && owner !== post && post.contains(owner) && post.matches(newsSelectors.nativeAdFeedItem) && owner.matches(newsSelectors.nativeAdArticle) && ((_a = owner.parentElement) == null ? void 0 : _a.closest(sharedSelectors.postOwner)) === post && ((_b = owner.closest(newsSelectors.virtualizedContainer)) == null ? void 0 : _b.parentElement) === post && hasSponsoredAdMetadata(owner);
+  }
+  var init_sponsored_native_article = __esm({
+    "src/feeds/shared/sponsored-native-article.ts"() {
+      "use strict";
+      init_ownership();
+      init_news();
+      init_shared();
+    }
+  });
+
   // src/feeds/shared/sponsored-structure.ts
   function getStructuralSponsoredKind(post) {
     var _a;
@@ -8935,10 +8946,10 @@ ${fence}
     const scope = createSponsoredScope(post);
     const bodies = authoredBlocks(post, state);
     const disclosureLinks = scope.dom.select("a[href]");
-    if (state.isNF && post.matches(sharedSelectors.virtualizedFeedItem)) {
+    if (state.isNF && post.matches(newsSelectors.nativeAdFeedItem)) {
       const nativeDisclosureCount = disclosureLinks.filter((link) => {
         var _a;
-        return ((_a = facebookUrl(link)) == null ? void 0 : _a.pathname) === "/ads/about/" && ownsPostElement(link, post, { bodies, requireSponsoredArticleWrapper: true }) && scope.dom.isRendered(link);
+        return ((_a = facebookUrl(link)) == null ? void 0 : _a.pathname) === "/ads/about/" && ownsNativeAdDisclosure(link, post, bodies) && scope.dom.isRendered(link);
       }).length;
       if (nativeDisclosureCount > 0) {
         diagnostics.adsAboutLinkCount = nativeDisclosureCount;
@@ -9034,13 +9045,14 @@ ${fence}
   var init_sponsored = __esm({
     "src/feeds/shared/sponsored.ts"() {
       "use strict";
-      init_ownership();
       init_post_evidence();
+      init_news();
       init_videos();
       init_shared();
       init_blocks();
       init_svg_disclosure();
       init_sponsored_names();
+      init_sponsored_native_article();
       init_sponsored_structure();
       cftParam = "__cft__[0]=";
       maximumCandidateLinks = 10;

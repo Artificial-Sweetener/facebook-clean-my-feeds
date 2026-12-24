@@ -43,6 +43,8 @@ const newsSelectors = {
   peoplePostContent:
     '[data-ad-rendering-role="profile_name"], [data-ad-rendering-role="story_message"], [data-ad-preview="message"], [data-ad-comet-preview="message"], h4, h5, p, blockquote',
   virtualizedContainer: "div[data-virtualized]",
+  nativeAdFeedItem: 'div[role="article"][aria-posinset]',
+  nativeAdArticle: "article[data-ft]",
   storyShelfCandidates:
     'div[role="main"] div[data-virtualized] [data-type="hscroll-child"] a[href*="/stories/"]',
   storyShelfItems: '[data-type="hscroll-child"]',

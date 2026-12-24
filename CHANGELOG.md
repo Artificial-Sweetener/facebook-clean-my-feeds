@@ -1,3 +1,10 @@
+## [6.5.2](https://github.com/Artificial-Sweetener/facebook-clean-my-feeds/compare/v6.5.1...v6.5.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **feeds:** detect sponsored posts in nested article wrappers ([59e3bf7](https://github.com/Artificial-Sweetener/facebook-clean-my-feeds/commit/59e3bf7f0d8e5b31586b98ef7871c0cc2f856ee6))
+
 ## [6.5.1](https://github.com/Artificial-Sweetener/facebook-clean-my-feeds/compare/v6.5.0...v6.5.1) (2026-11-16)
 
 

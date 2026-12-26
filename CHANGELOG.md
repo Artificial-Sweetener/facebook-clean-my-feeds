@@ -1,3 +1,10 @@
+## [6.5.3](https://github.com/Artificial-Sweetener/facebook-clean-my-feeds/compare/v6.5.2...v6.5.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **feeds:** hide sponsored posts before delayed ad labels appear ([e0dd19b](https://github.com/Artificial-Sweetener/facebook-clean-my-feeds/commit/e0dd19b3cc25bac229c9be512c85d433aead3e8f)), closes [#30](https://github.com/Artificial-Sweetener/facebook-clean-my-feeds/issues/30)
+
 ## [6.5.2](https://github.com/Artificial-Sweetener/facebook-clean-my-feeds/compare/v6.5.1...v6.5.2) (2026-12-24)
 
 

@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         FB - Clean my feeds (6.5.2)
+// @name         FB - Clean my feeds (6.5.3)
 // @description  Hide Sponsored and Suggested posts in FB's News Feed, Groups Feed, Watch Videos Feed and Marketplace Feed
 // @namespace    https://greasyfork.org/en/users/1357440
 // @supportURL   https://github.com/Artificial-Sweetener/facebook-clean-my-feeds/issues
-// @version      6.5.2
+// @version      6.5.3
 // @author       Artificial Sweetener - Current Maintainer (https://github.com/Artificial-Sweetener/)
 // @author       zbluebugz - Founder (https://github.com/zbluebugz/)
 // @author       Quoc Viet Rtinh - Filter maintenance in 2025 (https://github.com/trinhquocviet/)
@@ -6979,7 +6979,7 @@ ${fence}
   var init_build_identity = __esm({
     "src/core/diagnostics/build-identity.ts"() {
       "use strict";
-      buildIdentity = true ? "source-sha256:59d1c8f3ad6b40b7cb71c2abf6b2d735b55e350e7d6e4792e0769fdde4e608ec" : "unbundled";
+      buildIdentity = true ? "source-sha256:25131ef40533fc0082d9830d8c354ab8b5d476206bf3f04a6ea1f4fdabbcee81" : "unbundled";
     }
   });
 

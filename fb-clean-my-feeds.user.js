@@ -4551,6 +4551,9 @@
         textEntry: 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',
         commentContent: '[data-commentid], [data-testid^="UFI2Comment/"], [role="comment"]',
         profileName: '[data-ad-rendering-role="profile_name"]',
+        disclosureLink: 'span:first-child > span:only-child > a[role="link"]:only-child',
+        metadataLink: 'a[role="link"][target="_blank"]',
+        metadataSeparator: ':scope > span > span + span[aria-hidden="true"]',
         authorMetadata: '[data-ad-rendering-role="profile_name"], h4, h5',
         storyMessage: '[data-ad-rendering-role="story_message"]',
         interactive: 'a, button, [role="button"], [role="link"]',
@@ -5123,7 +5126,7 @@
     const path = parts.map((part, index) => index === 0 && routes.has(part) ? part : "[segment]");
     return `https://www.instagram.com/${path.join("/")}${path.length && url.pathname.endsWith("/") ? "/" : ""}`;
   }
-  function snapshotDestination(href, numericAlias, redirectDepth = 0) {
+  function snapshotDestination(href, numericAlias, storyAlias, redirectDepth = 0) {
     var _a;
     const facts = {};
     if (redirectDepth > 2) return { value: "[redirect-limit]", facts };
@@ -5135,7 +5138,7 @@
         facts["data-cmf-redirect"] = "facebook-outbound";
         const destination = url.searchParams.get("u");
         if (destination) {
-          const safe = snapshotDestination(destination, numericAlias, redirectDepth + 1);
+          const safe = snapshotDestination(destination, numericAlias, storyAlias, redirectDepth + 1);
           return {
             value: `https://l.facebook.com/l.php?u=${encodeURIComponent(safe.value)}${url.searchParams.get("ai") ? "&ai=[value]" : ""}`,
             facts: { ...facts, ...safe.facts }
@@ -5172,8 +5175,11 @@
       const signature = url.searchParams.get("__cft__[0]");
       if (signature !== null) {
         facts["data-cmf-cft-length"] = String(signature.length + "__cft__[0]=".length);
-        query.set("__cft__[0]", "x".repeat(Math.min(signature.length, 1024)));
+        const alias = signature ? (storyAlias == null ? void 0 : storyAlias(signature)) || "" : "";
+        query.set("__cft__[0]", alias.padStart(Math.min(signature.length, 1024), "x"));
       }
+      if (url.searchParams.has("__tn__"))
+        query.set("__tn__", url.searchParams.get("__tn__") ? "[value]" : "");
       if (query.size)
         value += `?${Array.from(query, ([key, entry]) => `${key}=${encodeURIComponent(entry)}`).join("&")}`;
       facts["data-cmf-destination"] = "facebook";
@@ -5196,7 +5202,7 @@
   });
 
   // src/diagnostics/dom-attributes.ts
-  var references, booleans, states, numbers, publicMarkers, SnapshotAttributes;
+  var references, booleans, states, numbers, inertAttributes, publicMarkers, SnapshotAttributes;
   var init_dom_attributes = __esm({
     "src/diagnostics/dom-attributes.ts"() {
       "use strict";
@@ -5252,6 +5258,20 @@
         "height",
         "tabindex"
       ]);
+      inertAttributes = /* @__PURE__ */ new Set([
+        "src",
+        "srcset",
+        "poster",
+        "action",
+        "formaction",
+        "srcdoc",
+        "style",
+        "value",
+        "alt",
+        "data",
+        "codebase",
+        "archive"
+      ]);
       publicMarkers = /* @__PURE__ */ new Set([
         "data-ad-rendering-role",
         "data-ad-preview",
@@ -5271,6 +5291,7 @@
           this.classes = /* @__PURE__ */ new Map();
           this.privateNames = /* @__PURE__ */ new Map();
           this.destinations = /* @__PURE__ */ new Map();
+          this.storyTokens = /* @__PURE__ */ new Map();
           this.numericIds = /* @__PURE__ */ new Map();
           this.pending = /* @__PURE__ */ new Map();
           this.omissions = {};
@@ -5426,7 +5447,8 @@
               } else {
                 const destination = snapshotDestination(
                   value,
-                  (identifier) => this.alias(identifier, this.numericIds, "900000000")
+                  (identifier) => this.alias(identifier, this.numericIds, "900000000"),
+                  (token) => this.alias(token, this.storyTokens, "")
                 );
                 attributes[name] = destination.value;
                 Object.assign(attributes, destination.facts);
@@ -5442,34 +5464,8 @@
               attributes[name] = value;
             } else if (name === postAtt || name.startsWith("on") || /(?:^|[-_:])(?:token|session|secret|password|auth|cookie|csrf|userid|profileid|account|tracking)(?:$|[-_:])/i.test(
               name
-            ) || [
-              "src",
-              "srcset",
-              "poster",
-              "action",
-              "formaction",
-              "srcdoc",
-              "style",
-              "value",
-              "alt",
-              "data",
-              "codebase",
-              "archive"
-            ].includes(name)) {
-              attributes[name.startsWith("on") || [
-                "src",
-                "srcset",
-                "poster",
-                "action",
-                "formaction",
-                "srcdoc",
-                "style",
-                "value",
-                "alt",
-                "data",
-                "codebase",
-                "archive"
-              ].includes(name) ? `data-cmf-original-${name.replace(/[^a-z0-9-]/g, "-")}` : name] = "";
+            ) || inertAttributes.has(name)) {
+              attributes[name.startsWith("on") || inertAttributes.has(name) ? `data-cmf-original-${name.replace(/[^a-z0-9-]/g, "-")}` : name] = "";
               changes[name] = "presence";
             } else if (name === "d" || name === "points") {
               attributes[name] = /^[MmZzLlHhVvCcSsQqTtAaEe0-9+.,\s-]*$/.test(value) ? value : "";
@@ -6983,7 +6979,7 @@ ${fence}
   var init_build_identity = __esm({
     "src/core/diagnostics/build-identity.ts"() {
       "use strict";
-      buildIdentity = true ? "source-sha256:310f62b14f4566f46ef4cfbae64f7072fefbf43604649b4bf6f331abc14eb378" : "unbundled";
+      buildIdentity = true ? "source-sha256:59d1c8f3ad6b40b7cb71c2abf6b2d735b55e350e7d6e4792e0769fdde4e608ec" : "unbundled";
     }
   });
 
@@ -8651,9 +8647,9 @@ ${fence}
     let nodes = 0;
     let characters = 0;
     const control = graphic.closest('a, button, [role="button"], [role="link"]');
-    function read(element, depth) {
+    function read(element) {
       var _a;
-      if (++nodes > 128 || depth > 24 || active.has(element) || element.namespaceURI !== svgNamespace || !supportedTags.has(element.localName))
+      if (++nodes > 128 || active.has(element) || element.namespaceURI !== svgNamespace || !supportedTags.has(element.localName))
         return null;
       if (!evidence.isPainted(element)) return "";
       if (element.closest(`${sharedSelectors.authoredContent}, ${sharedSelectors.profileName}`))
@@ -8668,14 +8664,14 @@ ${fence}
         if (!href || !/^#[^\s#]{1,512}$/.test(href)) return null;
         const target = evidence.referenceTarget(href.slice(1));
         if (!target) return null;
-        const resolved = read(target, depth + 1);
+        const resolved = read(target);
         if (resolved === null) return null;
         text2 = resolved;
       } else {
         for (const child of Array.from(element.childNodes)) {
           if (++nodes > 128) return null;
           if (child instanceof Element) {
-            const resolved = read(child, depth + 1);
+            const resolved = read(child);
             if (resolved === null) return null;
             text2 += resolved;
           } else if (child.nodeType === Node.TEXT_NODE) {
@@ -8693,7 +8689,7 @@ ${fence}
       active.delete(element);
       return text2;
     }
-    const text = read(graphic, 0);
+    const text = read(graphic);
     const result = (text == null ? void 0 : text.trim()) ? { text, textElements: Array.from(textElements) } : null;
     results.set(graphic, result);
     return result;
@@ -8853,6 +8849,40 @@ ${fence}
     }
   });
 
+  // src/feeds/shared/sponsored-header.ts
+  function postToken(link) {
+    const url = facebookUrl(link);
+    if (!url || url.searchParams.has("section_header_type")) return "";
+    const tokens = url.searchParams.getAll("__cft__[0]");
+    return tokens.length === 1 ? tokens[0] || "" : "";
+  }
+  function startsDisclosureRow(item, author, evidence) {
+    var _a;
+    const separator = item.nextElementSibling;
+    if (item.previousElementSibling || (separator == null ? void 0 : separator.localName) !== "span" || !separator.querySelector(sharedSelectors.metadataSeparator) || !ownsPostElement(separator, evidence.post) || !evidence.isRendered(separator))
+      return false;
+    let row = item.parentElement;
+    while (row && row !== evidence.post && !row.contains(author)) {
+      if ((_a = row.previousElementSibling) == null ? void 0 : _a.contains(author)) return true;
+      row = row.parentElement;
+    }
+    return false;
+  }
+  function isDisclosureLink(link, author, evidence) {
+    var _a;
+    const url = facebookUrl(link);
+    const item = (_a = link.parentElement) == null ? void 0 : _a.parentElement;
+    return !!url && !!item && (url.pathname === "/" || url.pathname.startsWith("/ads/")) && !url.searchParams.has("__tn__") && postToken(link) === postToken(author) && link.matches(sharedSelectors.disclosureLink) && startsDisclosureRow(item, author, evidence);
+  }
+  var init_sponsored_header = __esm({
+    "src/feeds/shared/sponsored-header.ts"() {
+      "use strict";
+      init_ownership();
+      init_post_evidence();
+      init_shared();
+    }
+  });
+
   // src/feeds/shared/sponsored-structure.ts
   function getStructuralSponsoredKind(post) {
     var _a;
@@ -8869,31 +8899,55 @@ ${fence}
     const blocks = getNewsBlocks(post);
     const header = blocks[0];
     if (!header || blocks.length < 2) return null;
-    const tracked = evidence.select("a[href]", header).filter((link) => {
-      const url = facebookUrl(link);
-      const signature = url == null ? void 0 : url.searchParams.get("__cft__[0]");
-      return !!signature && signature.length + "__cft__[0]=".length >= 311 && !(url == null ? void 0 : url.pathname.startsWith("/groups/")) && !(url == null ? void 0 : url.searchParams.has("section_header_type")) && isOwnedSignal(link, post, evidence);
-    });
-    if (tracked.length < 2 || !tracked.some((link) => link.closest(sharedSelectors.profileName)))
+    const links = evidence.select(sharedSelectors.links, header).filter((link) => isOwnedSignal(link, post, evidence));
+    const author = links.find((link) => link.closest(sharedSelectors.profileName));
+    if (!author) return null;
+    const token = postToken(author);
+    if (!token) return null;
+    const metadata = links.filter(
+      (link) => !link.closest(sharedSelectors.profileName) && !link.querySelector(sharedSelectors.avatarMedia)
+    );
+    const disclosure = metadata.find((link) => isDisclosureLink(link, author, evidence));
+    if (metadata.some(
+      (link) => {
+        var _a;
+        return link !== disclosure && postToken(link) && (((_a = facebookUrl(link)) == null ? void 0 : _a.pathname) === "/" || link.matches(sharedSelectors.metadataLink) || link.querySelector(sharedSelectors.svgLabelGeometry));
+      }
+    ))
       return null;
+    const authorUrl = facebookUrl(author);
+    const headerMatch = disclosure && (authorUrl == null ? void 0 : authorUrl.searchParams.get("__tn__")) ? "header" : null;
+    if (token.length + "__cft__[0]=".length < 311 || (authorUrl == null ? void 0 : authorUrl.pathname.startsWith("/groups/")))
+      return headerMatch;
+    const paid = hasPaidControl(header, author, evidence);
+    if (!paid && headerMatch) return headerMatch;
+    if (!paid && !disclosure) return null;
+    const corroborated = links.some(
+      (link) => {
+        var _a;
+        return link !== author && postToken(link) === token && !((_a = facebookUrl(link)) == null ? void 0 : _a.pathname.startsWith("/groups/")) && (link === disclosure || link.querySelector(sharedSelectors.avatarMedia));
+      }
+    );
+    if (!corroborated) return headerMatch;
     const creative = blocks.slice(1).some((block) => {
       const cta = evidence.select(sharedSelectors.adCreativeCta, block).some((element) => isOwnedSignal(element, post, evidence));
       return cta && evidence.select(sharedSelectors.adCreativeMedia, block).some((media) => isOwnedSignal(media, post, evidence));
     });
-    if (!creative) return null;
-    const paid = evidence.select(sharedSelectors.paidMetadataButton, header).some((button) => {
+    if (!creative) return headerMatch;
+    if (paid) return "paid";
+    return disclosure && evidence.select(sharedSelectors.svgLabelGeometry, disclosure).some((graphic) => isOwnedSignal(graphic, post, evidence)) ? "sponsored" : null;
+  }
+  function hasPaidControl(header, author, evidence) {
+    const post = evidence.post;
+    return evidence.select(sharedSelectors.paidMetadataButton, header).some((button) => {
       var _a;
-      if (!isOwnedSignal(button, post, evidence) || button.matches(sharedSelectors.statefulDisclosureControl) || button.closest(sharedSelectors.authorMetadata) || ((_a = button.parentElement) == null ? void 0 : _a.closest(sharedSelectors.interactive)) || button.querySelector(
+      if (!isOwnedSignal(button, post, evidence) || !startsDisclosureRow(button, author, evidence) || button.matches(sharedSelectors.statefulDisclosureControl) || button.closest(sharedSelectors.authorMetadata) || ((_a = button.parentElement) == null ? void 0 : _a.closest(sharedSelectors.interactive)) || button.querySelector(
         `${sharedSelectors.disclosureNonTextContent}, ${sharedSelectors.authoredContent}`
       ))
         return false;
       const parts = Array.from(button.children).filter((part) => evidence.isRendered(part));
       return parts.length === 2 && parts.every((part) => part.localName === "span" && isOwnedSignal(part, post, evidence));
     });
-    if (paid) return "paid";
-    return tracked.some(
-      (link) => !link.closest(sharedSelectors.profileName) && !link.querySelector(sharedSelectors.avatarMedia) && evidence.select(sharedSelectors.svgLabelGeometry, link).some((graphic) => isOwnedSignal(graphic, post, evidence))
-    ) ? "sponsored" : null;
   }
   var cache3;
   var init_sponsored_structure = __esm({
@@ -8903,6 +8957,7 @@ ${fence}
       init_post_evidence();
       init_shared();
       init_blocks();
+      init_sponsored_header();
       cache3 = /* @__PURE__ */ new WeakMap();
     }
   });
@@ -8939,9 +8994,13 @@ ${fence}
   function inspectSponsored(post, state) {
     const diagnostics = createSponsoredDiagnostics(post, state);
     if (!post || !state) return { isSponsored: false, diagnostics };
-    if ((state.isNF || state.isGF || state.isSF || state.isVF) && getStructuralSponsoredKind(post) === "sponsored") {
-      diagnostics.matchedBy = "creative-structure";
-      return { isSponsored: true, diagnostics };
+    if (state.isNF || state.isGF || state.isSF || state.isVF) {
+      const kind = getStructuralSponsoredKind(post);
+      if (kind === "paid") return { isSponsored: false, diagnostics };
+      if (kind) {
+        diagnostics.matchedBy = kind === "header" ? "header-disclosure" : "creative-structure";
+        return { isSponsored: true, diagnostics };
+      }
     }
     const scope = createSponsoredScope(post);
     const bodies = authoredBlocks(post, state);

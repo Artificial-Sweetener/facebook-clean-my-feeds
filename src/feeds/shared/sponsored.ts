@@ -83,12 +83,13 @@ function getSponsoredDiagnostics(post: Element | null, state: SponsoredState | n
 function inspectSponsored(post: Element | null, state: SponsoredState | null) {
   const diagnostics = createSponsoredDiagnostics(post, state);
   if (!post || !state) return { isSponsored: false, diagnostics };
-  if (
-    (state.isNF || state.isGF || state.isSF || state.isVF) &&
-    getStructuralSponsoredKind(post) === "sponsored"
-  ) {
-    diagnostics.matchedBy = "creative-structure";
-    return { isSponsored: true, diagnostics };
+  if (state.isNF || state.isGF || state.isSF || state.isVF) {
+    const kind = getStructuralSponsoredKind(post);
+    if (kind === "paid") return { isSponsored: false, diagnostics };
+    if (kind) {
+      diagnostics.matchedBy = kind === "header" ? "header-disclosure" : "creative-structure";
+      return { isSponsored: true, diagnostics };
+    }
   }
   const scope = createSponsoredScope(post);
   const bodies = authoredBlocks(post, state);

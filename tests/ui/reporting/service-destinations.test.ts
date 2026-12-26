@@ -83,6 +83,35 @@ test.each([
   expect(snapshotDestination(raw)).toEqual({ value: "[non-web]", facts: {} });
 });
 
+test("the header tag survives redaction without its value", () => {
+  const timestamp = snapshotDestination("?__cft__[0]=PrivateToken&__tn__=PrivateSurface").value;
+  const disclosure = snapshotDestination("?__cft__[0]=PrivateToken").value;
+  expect(timestamp).toBe(`/?__cft__[0]=${"x".repeat(12)}&__tn__=%5Bvalue%5D`);
+  expect(disclosure).toBe(`/?__cft__[0]=${"x".repeat(12)}`);
+});
+
+test("report aliases distinguish same-length story tokens and preserve matching pairs", async () => {
+  document.body.innerHTML = `<article><a href="/person?__cft__[0]=PrivateOne&__tn__=Secret"></a>
+    <a href="?__cft__[0]=PrivateOne"></a><a href="?__cft__[0]=PrivateTwo&__tn__="></a></article>`;
+  const snapshot = await captureDomSnapshot(document, {
+    target: document.querySelector("article"),
+  });
+  const fixture = new DOMParser().parseFromString(
+    snapshotRegionHtml(snapshot, requireElement(snapshot.regions[0])),
+    "text/html"
+  );
+  const [author, disclosure, other] = Array.from(
+    fixture.querySelectorAll("a"),
+    (link) => new URL(link.getAttribute("href") || "", "https://www.facebook.com/").searchParams
+  );
+  const token = author?.get("__cft__[0]");
+  expect(token).toHaveLength(10);
+  expect(disclosure?.get("__cft__[0]")).toBe(token);
+  expect(other?.get("__cft__[0]")).not.toBe(token);
+  expect(other?.get("__tn__")).toBe("");
+  expect(JSON.stringify(snapshot)).not.toMatch(/PrivateOne|PrivateTwo|Secret/);
+});
+
 test.each(["top", "liked", "invites", "PrivateCategory"])(
   "Pages category %s stays scoped to its public route",
   (category) => {

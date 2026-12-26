@@ -38,14 +38,13 @@ export function readSvgText(graphic: Element, post: Element): SvgText | null {
 
   /**
    * Expand complete instance branches without reading HTML, unrelated posts or authored definitions.
+   * Facebook nests labels arbitrarily deep, so only the shared node budget and cycle check bound the walk.
    * @param element Current instance or referenced SVG subtree within the shared traversal budget.
-   * @param depth Combined child/reference depth; excessive indirection cannot monopolize a feed scan.
    * @returns Complete branch copy, an empty string for concealed branches, or null for incomplete evidence.
    */
-  function read(element: Element, depth: number): string | null {
+  function read(element: Element): string | null {
     if (
       ++nodes > 128 ||
-      depth > 24 ||
       active.has(element) ||
       element.namespaceURI !== svgNamespace ||
       !supportedTags.has(element.localName)
@@ -64,14 +63,14 @@ export function readSvgText(graphic: Element, post: Element): SvgText | null {
       if (!href || !/^#[^\s#]{1,512}$/.test(href)) return null;
       const target = evidence.referenceTarget(href.slice(1));
       if (!target) return null;
-      const resolved = read(target, depth + 1);
+      const resolved = read(target);
       if (resolved === null) return null;
       text = resolved;
     } else {
       for (const child of Array.from(element.childNodes)) {
         if (++nodes > 128) return null;
         if (child instanceof Element) {
-          const resolved = read(child, depth + 1);
+          const resolved = read(child);
           if (resolved === null) return null;
           text += resolved;
         } else if (child.nodeType === Node.TEXT_NODE) {
@@ -89,7 +88,7 @@ export function readSvgText(graphic: Element, post: Element): SvgText | null {
     active.delete(element);
     return text;
   }
-  const text = read(graphic, 0);
+  const text = read(graphic);
   const result = text?.trim() ? { text, textElements: Array.from(textElements) } : null;
   results.set(graphic, result);
   return result;

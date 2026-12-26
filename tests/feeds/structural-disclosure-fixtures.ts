@@ -15,9 +15,10 @@ export function sponsoredStructure(kind: "paid" | "sponsored" = "paid"): string 
   const disclosure =
     kind === "paid"
       ? '<div id="disclosure" role="button"><span>unknown-disclosure</span><span>unknown-payer</span></div>'
-      : `<a id="disclosure" href="${href}"><svg><text>unknown-graphic</text></svg></a>`;
+      : `<span><span><a id="disclosure" role="link" href="/?__cft__[0]=${"x".repeat(320)}"><svg><text>unknown-graphic</text></svg></a></span></span>`;
   return `<div data-virtualized="false"><div id="header"><a id="avatar" href="${href}"><svg><image></image></svg></a>
-    <div data-ad-rendering-role="profile_name"><h4><a id="author" href="${href}">unknown-author</a></h4></div>${disclosure}</div>
+    <div data-ad-rendering-role="profile_name"><h4><a id="author" href="${href}">unknown-author</a></h4></div>
+    <div><div>${disclosure}<span><span><span></span><span aria-hidden="true"></span></span></span></div></div></div>
     <div id="creative"><div data-ad-rendering-role="story_message">unknown-body</div>
     <div data-ad-rendering-role="image"><img></div><div data-ad-rendering-role="cta-"><button>unknown-cta</button></div></div></div>`;
 }

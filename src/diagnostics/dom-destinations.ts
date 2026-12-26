@@ -20,12 +20,14 @@ function instagramDestination(url: URL): string {
  * Preserve useful destination families and signature lengths, never account paths, tracking values or external addresses.
  * @param href Raw local attribute value; credentials and opaque path/query components never leave this boundary.
  * @param numericAlias Optional report-local numeric identifiers for replayable content-route shapes.
+ * @param storyAlias Report-local alias preserving equality between author and metadata tokens.
  * @param redirectDepth Bounded nesting of Facebook outbound redirects; deeper chains are explicitly omitted.
  * @returns A structural destination template with synthetic signature padding and safe diagnostic facts.
  */
 export function snapshotDestination(
   href: string,
   numericAlias?: (identifier: string) => string,
+  storyAlias?: (token: string) => string,
   redirectDepth = 0
 ): {
   value: string;
@@ -41,7 +43,7 @@ export function snapshotDestination(
       facts["data-cmf-redirect"] = "facebook-outbound";
       const destination = url.searchParams.get("u");
       if (destination) {
-        const safe = snapshotDestination(destination, numericAlias, redirectDepth + 1);
+        const safe = snapshotDestination(destination, numericAlias, storyAlias, redirectDepth + 1);
         return {
           value: `https://l.facebook.com/l.php?u=${encodeURIComponent(safe.value)}${url.searchParams.get("ai") ? "&ai=[value]" : ""}`,
           facts: { ...facts, ...safe.facts },
@@ -78,8 +80,12 @@ export function snapshotDestination(
     const signature = url.searchParams.get("__cft__[0]");
     if (signature !== null) {
       facts["data-cmf-cft-length"] = String(signature.length + "__cft__[0]=".length);
-      query.set("__cft__[0]", "x".repeat(Math.min(signature.length, 1024)));
+      const alias = signature ? storyAlias?.(signature) || "" : "";
+      query.set("__cft__[0]", alias.padStart(Math.min(signature.length, 1024), "x"));
     }
+    // Header rules compare links with and without this tag; its value describes the click and stays private.
+    if (url.searchParams.has("__tn__"))
+      query.set("__tn__", url.searchParams.get("__tn__") ? "[value]" : "");
     if (query.size)
       value += `?${Array.from(query, ([key, entry]) => `${key}=${encodeURIComponent(entry)}`).join("&")}`;
     facts["data-cmf-destination"] = "facebook";

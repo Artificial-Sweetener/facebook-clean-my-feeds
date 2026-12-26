@@ -55,6 +55,20 @@ const numbers = new Set([
   "height",
   "tabindex",
 ]);
+const inertAttributes = new Set([
+  "src",
+  "srcset",
+  "poster",
+  "action",
+  "formaction",
+  "srcdoc",
+  "style",
+  "value",
+  "alt",
+  "data",
+  "codebase",
+  "archive",
+]);
 const publicMarkers = new Set([
   "data-ad-rendering-role",
   "data-ad-preview",
@@ -78,6 +92,7 @@ export class SnapshotAttributes {
   private classes = new Map<string, string>();
   private privateNames = new Map<string, string>();
   private destinations = new Map<string, string>();
+  private storyTokens = new Map<string, string>();
   private numericIds = new Map<string, string>();
   readonly pending = new Map<string, PendingSnapshotReference>();
   readonly omissions: Record<string, number> = {};
@@ -274,8 +289,10 @@ export class SnapshotAttributes {
           attributes[name] = `#${this.reference(value.slice(1), 0)}`;
           changes[name] = "alias";
         } else {
-          const destination = snapshotDestination(value, (identifier) =>
-            this.alias(identifier, this.numericIds, "900000000")
+          const destination = snapshotDestination(
+            value,
+            (identifier) => this.alias(identifier, this.numericIds, "900000000"),
+            (token) => this.alias(token, this.storyTokens, "")
           );
           attributes[name] = destination.value;
           Object.assign(attributes, destination.facts);
@@ -298,37 +315,10 @@ export class SnapshotAttributes {
         /(?:^|[-_:])(?:token|session|secret|password|auth|cookie|csrf|userid|profileid|account|tracking)(?:$|[-_:])/i.test(
           name
         ) ||
-        [
-          "src",
-          "srcset",
-          "poster",
-          "action",
-          "formaction",
-          "srcdoc",
-          "style",
-          "value",
-          "alt",
-          "data",
-          "codebase",
-          "archive",
-        ].includes(name)
+        inertAttributes.has(name)
       ) {
         attributes[
-          name.startsWith("on") ||
-          [
-            "src",
-            "srcset",
-            "poster",
-            "action",
-            "formaction",
-            "srcdoc",
-            "style",
-            "value",
-            "alt",
-            "data",
-            "codebase",
-            "archive",
-          ].includes(name)
+          name.startsWith("on") || inertAttributes.has(name)
             ? `data-cmf-original-${name.replace(/[^a-z0-9-]/g, "-")}`
             : name
         ] = "";

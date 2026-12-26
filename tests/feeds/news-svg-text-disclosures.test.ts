@@ -73,13 +73,18 @@ test.each([
   expect(isSponsored(post, { isNF: true })).toBe(false);
 });
 
+test("a complete label is read at the nesting depth live feeds use and well beyond it", () => {
+  for (const hops of [13, 40])
+    expect(isSponsored(mountSvgDisclosure("Ad", hops), { isNF: true })).toBe(true);
+});
+
 test("cycles, oversized labels, foreign markup and excessive chains remain unmatched", () => {
   const post = mountSvgDisclosure();
   requireElement(document.getElementById("glyph-7")).outerHTML =
     '<svg id="glyph-7"><use href="#glyph-0"></use></svg>';
   expect(isSponsored(post, { isNF: true })).toBe(false);
   expect(isSponsored(mountSvgDisclosure("Sponsored".repeat(100)), { isNF: true })).toBe(false);
-  expect(isSponsored(mountSvgDisclosure("Sponsored", 40), { isNF: true })).toBe(false);
+  expect(isSponsored(mountSvgDisclosure("Sponsored", 60), { isNF: true })).toBe(false);
   mountSvgDisclosure();
   requireElement(document.getElementById("glyph-7")).outerHTML =
     '<foreignObject id="glyph-7"><div>Sponsored</div></foreignObject>';
